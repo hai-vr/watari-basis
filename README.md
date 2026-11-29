@@ -24,7 +24,7 @@ Documentation: **https://yuna0x0.github.io/watari-basis/**
 
 ## Installing
 
-This variant needs a Basis project with BasisLayeredControl, HVR Basis Comms 1.0.0 and Basis
+This variant needs a Basis project with BasisLayeredControl, HVR Basis Comms 1.x and Basis
 NDMF support (`dev.hai-vr.basis.ndmf`) for Modular Avatar. It leaves Modular Avatar Menu Items
 and reactive components to Basis NDMF support, and rebuilds material swaps.
 The listings and git URLs below install the original Watari, so add this variant from disk.

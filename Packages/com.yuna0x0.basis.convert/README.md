@@ -23,7 +23,7 @@ Documentation: **https://yuna0x0.github.io/watari-basis/**
 Requires a Basis project. The package builds against the Basis SDK, Jiggle Physics and HVR Basis
 Comms, all of which ship with the Basis framework.
 
-This variant needs BasisLayeredControl, HVR Basis Comms 1.0.0 and, for Modular Avatar, Basis NDMF
+This variant needs BasisLayeredControl, HVR Basis Comms 1.x and, for Modular Avatar, Basis NDMF
 support (`dev.hai-vr.basis.ndmf`).
 
 MIT licensed. Basis, BasisVR and Basis Framework are trademarks of the Basis Project; this is an

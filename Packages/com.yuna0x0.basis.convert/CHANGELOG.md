@@ -12,7 +12,7 @@ Notable changes to this package. The format follows
 
 ### Changed
 
-- Needs HVR Basis Comms 1.0.0, BasisLayeredControl and, for Modular Avatar, Basis NDMF support.
+- Needs HVR Basis Comms 1.x, BasisLayeredControl and, for Modular Avatar, Basis NDMF support.
 - Modular Avatar Menu Items and reactive components are kept for Basis NDMF support.
 - Merged animator controls are driven by their Menu Item and get no Vixxy menu item.
 - `vixxy.materialBlock` is now `vixxy.allMaterials`.
