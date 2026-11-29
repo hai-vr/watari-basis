@@ -1036,10 +1036,12 @@ namespace yuna0x0.Basis.Convert.UI
         {
             int shapes = 0;
             int materials = 0;
+            int swaps = 0;
             foreach (VixxySubjectPlan subject in plan.Subjects)
             {
                 shapes += subject.BlendShapes.Count;
                 materials += subject.MaterialProperties.Count;
+                swaps += subject.MaterialSwaps.Count;
             }
 
             List<string> parts = new List<string>();
@@ -1069,6 +1071,16 @@ namespace yuna0x0.Basis.Convert.UI
             if (objects > 0)
             {
                 parts.Add($"{objects} objects");
+            }
+
+            if (swaps > 0)
+            {
+                parts.Add($"{swaps} material swaps");
+            }
+
+            if (plan.MenuItemFromModularAvatar)
+            {
+                parts.Add("Modular Avatar menu item");
             }
 
             if (plan.Motions.Count > 0)

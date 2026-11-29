@@ -68,6 +68,9 @@ namespace yuna0x0.Basis.Convert.Pipeline
         /// <summary>Whether the parameter was synced to other players. Vixxy networks by default.</summary>
         public bool NetworkSynced = true;
 
+        /// <summary>True when a Modular Avatar Menu Item is the menu entry of this toggle.</summary>
+        public bool MenuItemFromModularAvatar;
+
         public bool IsSelector => Choices.Count > 2;
 
         public ClipEffects WhenOff

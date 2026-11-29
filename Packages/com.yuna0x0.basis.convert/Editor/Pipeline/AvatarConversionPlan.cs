@@ -375,6 +375,12 @@ namespace yuna0x0.Basis.Convert.Pipeline
         /// </summary>
         public List<ConversionDiagnostic> RigDiagnostics = new List<ConversionDiagnostic>();
 
+        /// <summary>Modular Avatar Menu Items, which Basis NDMF support builds.</summary>
+        public int ModularAvatarMenuItemsFound;
+
+        /// <summary>Modular Avatar reactive components, which Basis NDMF support builds.</summary>
+        public int ModularAvatarReactiveFound;
+
         /// <summary>
         /// Modular Avatar components that rearrange the hierarchy. They work on Basis, so these
         /// are counted to be reported as left alone rather than as unrecognised.

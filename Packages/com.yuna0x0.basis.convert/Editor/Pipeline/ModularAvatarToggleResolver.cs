@@ -15,13 +15,13 @@ namespace yuna0x0.Basis.Convert.Pipeline
     }
 
     /// <summary>
-    /// <summary>
-    /// Finds the toggles a piece of clothing installs through Modular Avatar.
+    /// Finds what the merged animators of a piece of clothing do for its Modular Avatar menu
+    /// items.
     /// <para>
-    /// Modular Avatar's hierarchy components work on Basis, but these two do not: a menu item
-    /// targets VRChat's expression menu and a merged animator targets its animator layer slots,
-    /// neither of which Basis has. Read together they describe a toggle completely, which is all
-    /// a Vixxy control needs.
+    /// Basis NDMF support (dev.hai-vr.basis.ndmf) builds Modular Avatar's menu items and
+    /// reactive components, so both are left on the avatar. Merged animators are the part it
+    /// does not build, since Basis has no animator layer slots: the layer a menu item steers is
+    /// rebuilt as a Vixxy control on the same parameter, with the values the item sets.
     /// </para>
     /// <para>
     /// A merged animator addresses objects relative to the object holding it, so its clip paths
@@ -46,34 +46,21 @@ namespace yuna0x0.Basis.Convert.Pipeline
             List<MergedAnimator> animators = ReadAnimators(documents, resolver, source);
             List<MaMenuItemData> items = ReadMenuItems(documents);
 
-            // A merged animator is only needed by the toggles that have one. An Object Toggle
-            // describes what it switches by itself, so requiring an animator here missed them.
-            if (items.Count == 0)
+            if (items.Count == 0 || animators.Count == 0)
             {
                 return resolved;
             }
 
             // Entries are grouped by parameter for the same reason the avatar's own menu is:
-            // several of them commonly share one and pick different values from it.
+            // several of them commonly share one and pick different values from it. An entry
+            // with no parameter of its own drives no animator layer.
+            SortByHierarchy(items, resolver);
             Dictionary<string, List<MaMenuItemData>> byParameter =
                 new Dictionary<string, List<MaMenuItemData>>();
 
             foreach (MaMenuItemData item in items)
             {
-                if (!item.IsToggle)
-                {
-                    continue;
-                }
-
-                // Modular Avatar assigns a parameter to a toggle that names none, from the
-                // object's name (ParameterAssignerPass, AUTOMATIC_PARAMETER_PREFIX).
-                if (string.IsNullOrEmpty(item.Parameter)
-                    && resolver.TryResolveTransform(item.OwnerGameObjectFileId, out Transform owner))
-                {
-                    item.Parameter = AutomaticParameterPrefix + owner.name;
-                }
-
-                if (string.IsNullOrEmpty(item.Parameter))
+                if ((!item.IsToggle && !item.IsButton) || string.IsNullOrWhiteSpace(item.Parameter))
                 {
                     continue;
                 }
@@ -87,17 +74,9 @@ namespace yuna0x0.Basis.Convert.Pipeline
                 shared.Add(item);
             }
 
-            // An Object Toggle needs no animator at all: the menu item makes its object active,
-            // and the component lists what that switches. Read first, so a parameter covered
-            // this way is not looked for in a merged animator.
-            ReadObjectToggles(documents, resolver, source, byParameter, resolved);
-
             foreach (KeyValuePair<string, List<MaMenuItemData>> group in byParameter)
             {
-                if (Already(resolved, group.Key))
-                {
-                    continue;
-                }
+                int defaultValue = AssignValues(group.Value);
 
                 foreach (MergedAnimator animator in animators)
                 {
@@ -115,6 +94,10 @@ namespace yuna0x0.Basis.Convert.Pipeline
                         MenuName = NameOf(group.Value, group.Key, resolver),
                         Parameter = group.Key,
                         LayerName = layer.LayerName,
+                        MenuItemFromModularAvatar = true,
+                        DefaultValue = defaultValue,
+                        Saved = group.Value.Exists(item => item.IsSaved),
+                        NetworkSynced = group.Value.Exists(item => item.IsSynced),
                     };
 
                     toggle.GuardedBy.AddRange(layer.GuardedBy);
@@ -138,10 +121,102 @@ namespace yuna0x0.Basis.Convert.Pipeline
             return resolved;
         }
 
-        /// <summary>Modular Avatar's prefix for parameters it assigns at build time.</summary>
-        public const string AutomaticParameterPrefix = "__MA/AutoParam/";
+        /// <summary>
+        /// Gives each entry of one parameter the value it sets, and returns the parameter's
+        /// default. This follows Modular Avatar's ParameterAssignerPass as Basis NDMF support
+        /// runs it, so a rebuilt control agrees with the menu entry built from the same items.
+        /// </summary>
+        public static int AssignValues(List<MaMenuItemData> items)
+        {
+            int? defaultValue = null;
+            MaMenuItemData authored = items.Find(item => item.IsDefault && !item.AutomaticValue);
+            if (authored != null)
+            {
+                defaultValue = (int)authored.Value;
+            }
+
+            if (items.Count == 1 && items[0].IsDefault && items[0].AutomaticValue)
+            {
+                defaultValue = 1;
+            }
+
+            HashSet<int> used = new HashSet<int>();
+            if (defaultValue.HasValue)
+            {
+                used.Add(defaultValue.Value);
+            }
+
+            foreach (MaMenuItemData item in items)
+            {
+                if (!item.AutomaticValue)
+                {
+                    used.Add((int)item.Value);
+                }
+            }
+
+            for (int i = 0; !defaultValue.HasValue && i < 256; i++)
+            {
+                if (used.Add(i))
+                {
+                    defaultValue = i;
+                }
+            }
+
+            int next = 1;
+            foreach (MaMenuItemData item in items)
+            {
+                if (!item.AutomaticValue)
+                {
+                    continue;
+                }
+
+                if (item.IsDefault)
+                {
+                    item.Value = defaultValue.GetValueOrDefault();
+                    continue;
+                }
+
+                while (used.Contains(next) && next < 256)
+                {
+                    next++;
+                }
+
+                item.Value = next;
+                used.Add(next);
+            }
+
+            return defaultValue.GetValueOrDefault();
+        }
 
         /// <summary>
+        /// Orders the entries as the hierarchy does, depth first, which is the order Modular
+        /// Avatar assigns values in. Entries whose object cannot be resolved go last.
+        /// </summary>
+        private static void SortByHierarchy(
+            List<MaMenuItemData> items, PrefabObjectResolver resolver)
+        {
+            Dictionary<MaMenuItemData, string> keys = new Dictionary<MaMenuItemData, string>();
+            for (int i = 0; i < items.Count; i++)
+            {
+                string key = string.Empty;
+                if (resolver.TryResolveTransform(items[i].OwnerGameObjectFileId, out Transform walk))
+                {
+                    for (; walk != null; walk = walk.parent)
+                    {
+                        key = walk.GetSiblingIndex().ToString("D6") + "/" + key;
+                    }
+                }
+                else
+                {
+                    key = "~";
+                }
+
+                keys[items[i]] = key + "#" + i.ToString("D6");
+            }
+
+            items.Sort((a, b) => string.CompareOrdinal(keys[a], keys[b]));
+        }
+
         private static Transform FindFrom(Transform root, string path)
         {
             if (root == null)
@@ -158,172 +233,6 @@ namespace yuna0x0.Basis.Convert.Pipeline
             string prefix = root.name + "/";
             return path.StartsWith(prefix) ? root.Find(path.Substring(prefix.Length)) : null;
         }
-        private static bool Already(List<ModularAvatarToggle> resolved, string parameter)
-        {
-            foreach (ModularAvatarToggle toggle in resolved)
-            {
-                if (toggle.Toggle.Parameter == parameter)
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
-        /// <summary>
-        /// Turns an Object Toggle into a control, when a menu item on the same object drives it.
-        /// <para>
-        /// The component switches objects while its own object is active, and a menu item on
-        /// that object is what makes it active, so the two together say the same thing a toggle
-        /// and its clips say. What the component does not name keeps the state the avatar was
-        /// authored with, which is the same rule everywhere else.
-        /// </para>
-        /// </summary>
-        private static void ReadObjectToggles(
-            List<UnityYamlDocument> documents, PrefabObjectResolver resolver,
-            ConversionSource source, Dictionary<string, List<MaMenuItemData>> byParameter,
-            List<ModularAvatarToggle> resolved)
-        {
-            foreach (UnityYamlDocument document in documents)
-            {
-                if (!IsKind(document, SourceComponentKind.MaObjectToggle))
-                {
-                    continue;
-                }
-
-                MaObjectToggleData data =
-                    ModularAvatarDocumentReader.ReadObjectToggle(document);
-
-                if (data.Objects.Count == 0)
-                {
-                    continue;
-                }
-
-                MaMenuItemData item = MenuItemOn(byParameter, data.OwnerGameObjectFileId);
-                if (item == null)
-                {
-                    continue;
-                }
-
-                ResolvedToggle toggle = new ResolvedToggle
-                {
-                    MenuName = MenuNameOf(item, resolver),
-                    Parameter = item.Parameter,
-                    LayerName = "Object Toggle",
-                    Saved = item.IsSaved,
-                    NetworkSynced = item.IsSynced,
-                    // ParameterAssignerPass: a lone default item with an automatic value starts
-                    // on; a default item with an authored value starts at that value.
-                    DefaultValue = item.IsDefault ? (item.AutomaticValue ? 1f : item.Value) : 0f,
-                };
-
-                // Inverted means the component acts while the menu item is off, and leaves the
-                // scene state alone while it is on (ReactionRule.InitiallyActive ^ Inverted).
-                ClipEffects acting = new ClipEffects();
-                foreach (MaToggledObject switched in data.Objects)
-                {
-                    string path = PathOf(switched, resolver, source);
-                    if (path == null)
-                    {
-                        continue;
-                    }
-
-                    if (switched.Active)
-                    {
-                        acting.Activated.Add(path);
-                    }
-                    else
-                    {
-                        acting.Deactivated.Add(path);
-                    }
-                }
-
-                if (data.Inverted)
-                {
-                    toggle.Choices.Add(new ResolvedChoice {Name = "OFF", Value = 0, Effects = acting});
-                    toggle.Choices.Add(new ResolvedChoice {Name = "ON", Value = 1});
-                }
-                else
-                {
-                    toggle.Choices.Add(new ResolvedChoice {Name = "OFF", Value = 0});
-                    toggle.Choices.Add(new ResolvedChoice {Name = "ON", Value = 1, Effects = acting});
-                }
-
-                resolved.Add(new ModularAvatarToggle {Source = source, Toggle = toggle});
-            }
-        }
-
-        /// <summary>Modular Avatar shows the label, else the object's name (ModularAvatarMenuItem).</summary>
-        private static string MenuNameOf(MaMenuItemData item, PrefabObjectResolver resolver)
-        {
-            if (!string.IsNullOrEmpty(item.Label))
-            {
-                return item.Label;
-            }
-
-            if (resolver.TryResolveTransform(item.OwnerGameObjectFileId, out Transform owner))
-            {
-                return owner.name;
-            }
-
-            return string.IsNullOrEmpty(item.Name) ? item.Parameter : item.Name;
-        }
-
-        /// <summary>
-        /// The path of a toggled object within this prefab. Modular Avatar prefers the object
-        /// reference, then a path from the avatar root. Inside a prefab that path starts with the
-        /// prefab's own root name when the outfit was authored under an avatar.
-        /// </summary>
-        private static string PathOf(
-            MaToggledObject switched, PrefabObjectResolver resolver, ConversionSource source)
-        {
-            Transform root = source.Root.transform;
-
-            if (switched.TargetObjectFileId != 0L
-                && resolver.TryResolveTransform(switched.TargetObjectFileId, out Transform target)
-                && target.IsChildOf(root))
-            {
-                return target == root ? null : PathWithin(root, target);
-            }
-
-            string path = switched.Path;
-            if (string.IsNullOrEmpty(path) || path == "$$$AVATAR_ROOT$$$")
-            {
-                return null;
-            }
-
-            if (root.Find(path) != null)
-            {
-                return path;
-            }
-
-            string prefix = root.name + "/";
-            if (path.StartsWith(prefix) && root.Find(path.Substring(prefix.Length)) != null)
-            {
-                return path.Substring(prefix.Length);
-            }
-
-            return path;
-        }
-
-        private static MaMenuItemData MenuItemOn(
-            Dictionary<string, List<MaMenuItemData>> byParameter, long ownerFileId)
-        {
-            foreach (KeyValuePair<string, List<MaMenuItemData>> group in byParameter)
-            {
-                foreach (MaMenuItemData item in group.Value)
-                {
-                    if (item.OwnerGameObjectFileId == ownerFileId)
-                    {
-                        return item;
-                    }
-                }
-            }
-
-            return null;
-        }
-
         private sealed class MergedAnimator
         {
             public AnimatorController Controller;
@@ -513,6 +422,11 @@ namespace yuna0x0.Basis.Convert.Pipeline
             foreach (BlendShapeEffect shape in effects.BlendShapes)
             {
                 shape.Path = Join(prefix, shape.Path);
+            }
+
+            foreach (MaterialSwapEffect swap in effects.MaterialSwaps)
+            {
+                swap.Path = Join(prefix, swap.Path);
             }
 
             foreach (MaterialPropertyEffect material in effects.MaterialProperties)

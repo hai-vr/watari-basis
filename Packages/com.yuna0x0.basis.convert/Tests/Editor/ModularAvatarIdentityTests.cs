@@ -15,7 +15,6 @@ namespace yuna0x0.Basis.Convert.Tests
         [TestCase("da7788c69fae9ff4abae088a0dc92c5b", SourceComponentKind.MaVertexFilterByShape)]
         [TestCase("8c38d6a064dbe9b91f24ee30e85c3c4f", SourceComponentKind.MaVertexFilterByUVTile)]
         [TestCase("a8d5b07828ba4eefb9acc305478369d0", SourceComponentKind.MaMoveIndependently)]
-        [TestCase("762726b8618cac7419e39bdc2b572b3d", SourceComponentKind.MaMeshCutter)]
         public void MeshAndHierarchyComponentsAreHandledByModularAvatar(
             string guid, SourceComponentKind expected)
         {
@@ -25,6 +24,21 @@ namespace yuna0x0.Basis.Convert.Tests
             Assert.That(kind, Is.EqualTo(expected));
             Assert.That(KnownScriptIdentities.IsHandledByModularAvatar(kind), Is.True,
                 "Mesh and hierarchy work is done by Modular Avatar itself on Basis.");
+        }
+
+        [TestCase("a162bb8ec7e24a5abcf457887f1df3fa", SourceComponentKind.MaObjectToggle)]
+        [TestCase("2db441f589c3407bb6fb5f02ff8ab541", SourceComponentKind.MaShapeChanger)]
+        [TestCase("0adf335711644e34b6c635e94ae61fa7", SourceComponentKind.MaMaterialSetter)]
+        [TestCase("b259b73280ead4e4fbbdafc5e29175d1", SourceComponentKind.MaMaterialSwap)]
+        [TestCase("762726b8618cac7419e39bdc2b572b3d", SourceComponentKind.MaMeshCutter)]
+        public void ReactiveComponentsAreLeftForBasisNdmf(string guid, SourceComponentKind expected)
+        {
+            SourceComponentKind kind =
+                KnownScriptIdentities.Resolve(guid, KnownScriptIdentities.LooseScriptFileId);
+
+            Assert.That(kind, Is.EqualTo(expected));
+            Assert.That(KnownScriptIdentities.IsModularAvatarReactive(kind), Is.True);
+            Assert.That(KnownScriptIdentities.IsHandledByModularAvatar(kind), Is.False);
         }
     }
 }

@@ -8,7 +8,8 @@ Import the avatar into a Basis project, pick it in the scene, and convert:
 - **VRChat PhysBones, VRM spring bones and legacy Dynamic Bone** become Basis jiggle physics
 - **VRChat and VRM constraints** become their Basis equivalents
 - **The avatar descriptor and head chop** become `BasisAvatar` and `BasisHeadChop` components
-- **Menu toggles, selectors, radial puppets and VRM expressions** become HVR Vixxy controls
+- **Menu toggles, selectors, radial puppets and VRM expressions** become HVR Vixxy controls,
+  material swaps included
 - **Animation that plays on its own** becomes authored motion, baked to a clip
 
 An avatar carrying none of those still gets its humanoid rig checked against what Basis's IK
@@ -22,6 +23,11 @@ components a conversion wrote.
 Documentation: **https://yuna0x0.github.io/watari-basis/**
 
 ## Installing
+
+This variant needs a Basis project with BasisLayeredControl, HVR Basis Comms 1.0.0 and Basis
+NDMF support (`dev.hai-vr.basis.ndmf`) for Modular Avatar. It leaves Modular Avatar Menu Items
+and reactive components to Basis NDMF support, and rebuilds material swaps.
+The listings and git URLs below install the original Watari, so add this variant from disk.
 
 The package needs a Basis project.
 

@@ -6,7 +6,8 @@ constraints, menus and motion intact.
 - **VRChat PhysBones, VRM spring bones and legacy Dynamic Bone** become Basis jiggle physics
 - **VRChat and VRM constraints** become their Basis equivalents
 - **The avatar descriptor and head chop** become `BasisAvatar` and `BasisHeadChop` components
-- **Menu toggles, selectors, radial puppets and VRM expressions** become HVR Vixxy controls
+- **Menu toggles, selectors, radial puppets and VRM expressions** become HVR Vixxy controls,
+  material swaps included
 - **Animation that plays on its own** becomes authored motion, baked to a clip
 
 An avatar carrying none of those still gets its humanoid rig checked against what Basis's IK
@@ -21,6 +22,9 @@ Documentation: **https://yuna0x0.github.io/watari-basis/**
 
 Requires a Basis project. The package builds against the Basis SDK, Jiggle Physics and HVR Basis
 Comms, all of which ship with the Basis framework.
+
+This variant needs BasisLayeredControl, HVR Basis Comms 1.0.0 and, for Modular Avatar, Basis NDMF
+support (`dev.hai-vr.basis.ndmf`).
 
 MIT licensed. Basis, BasisVR and Basis Framework are trademarks of the Basis Project; this is an
 independent tool, not affiliated with or endorsed by them.

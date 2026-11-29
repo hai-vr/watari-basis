@@ -29,7 +29,8 @@ actions. Rebuilt as a Vixxy control.
 | Object Toggle | Object on or off in each state |
 | BlendShape | Shape value on every skinned mesh that has it, or the one named |
 | Material Property | Float, colour or vector on every renderer, or the one named |
-| Material swap, animation clip, scale, flipbook, FX float, SPS, others | Not rebuilt: `vrcfury.action.dropped` |
+| Material swap | The material in the named slot while on |
+| Animation clip, scale, flipbook, FX float, SPS, others | Not rebuilt: `vrcfury.action.dropped` |
 
 Actions resolve against the avatar, as VRCFury resolves them, so a toggle kept in a prefab of its
 own finds the avatar's meshes. The side of a toggle that sets nothing keeps the value the avatar's

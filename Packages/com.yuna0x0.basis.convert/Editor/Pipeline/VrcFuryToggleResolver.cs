@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEditor.Animations;
+using UnityEditor;
 using UnityEngine;
 using yuna0x0.Basis.Convert.Model;
 using yuna0x0.Basis.Convert.Sources;
@@ -183,7 +184,7 @@ namespace yuna0x0.Basis.Convert.Pipeline
                         break;
 
                     case VrcFuryActionKind.MaterialSwap:
-                        Count(result.DroppedActions, "MaterialAction");
+                        AddMaterialSwap(action, hierarchy, resolver, source, on, menuName, result);
                         break;
 
                     default:
@@ -327,6 +328,68 @@ namespace yuna0x0.Basis.Convert.Pipeline
                     $"'{menuName}' sets the blendshape '{action.BlendShape}', which no renderer "
                     + "on this avatar has. That part was left out."));
             }
+        }
+
+        /// <summary>The material one slot of a renderer shows while the toggle is on.</summary>
+        private static void AddMaterialSwap(
+            VrcFuryActionData action, HierarchyLocator hierarchy, PrefabObjectResolver resolver,
+            ConversionSource source, ClipEffects on, string menuName, VrcFuryReadResult result)
+        {
+            // VRCFury itself does nothing for an action whose renderer was never set.
+            if (action.RendererFileId == 0L)
+            {
+                return;
+            }
+
+            Transform root = hierarchy.Root;
+            Renderer renderer =
+                resolver.TryResolve(action.RendererFileId, out Object component)
+                && component is Renderer referenced
+                && hierarchy.TryLive(source, referenced.transform, out Transform live)
+                    ? live.GetComponent<Renderer>()
+                    : null;
+            Material material = LoadMaterial(action.MaterialGuid, action.MaterialFileId);
+
+            if (renderer == null || material == null || action.MaterialIndex < 0)
+            {
+                result.Diagnostics.Add(new ConversionDiagnostic(DiagnosticSeverity.Warning,
+                    "vrcfury.action.unresolved",
+                    $"'{menuName}' swaps a material, and "
+                    + (renderer == null ? "its renderer is not on this avatar"
+                        : "its material is not in this project")
+                    + ". That part was left out."));
+                return;
+            }
+
+            on.MaterialSwaps.Add(new MaterialSwapEffect
+            {
+                Path = ModularAvatarToggleResolver.PathWithin(root, renderer.transform),
+                RendererTypeName = renderer.GetType().FullName,
+                Slot = action.MaterialIndex,
+                Material = material,
+            });
+        }
+
+        private static Material LoadMaterial(string guid, long fileId)
+        {
+            string path = string.IsNullOrEmpty(guid) ? null : AssetDatabase.GUIDToAssetPath(guid);
+            if (string.IsNullOrEmpty(path))
+            {
+                return null;
+            }
+
+            // A material can sit inside another asset, such as a model, where the file id says which.
+            foreach (Object asset in AssetDatabase.LoadAllAssetsAtPath(path))
+            {
+                if (asset is Material candidate
+                    && AssetDatabase.TryGetGUIDAndLocalFileIdentifier(candidate, out _, out long id)
+                    && id == fileId)
+                {
+                    return candidate;
+                }
+            }
+
+            return AssetDatabase.LoadAssetAtPath<Material>(path);
         }
 
         private static void AddMaterialProperty(
@@ -617,6 +680,7 @@ namespace yuna0x0.Basis.Convert.Pipeline
             effects.Deactivated = Rewritten(effects.Deactivated, Apply);
             effects.BlendShapes.RemoveAll(effect => (effect.Path = Apply(effect.Path)) == null);
             effects.MaterialProperties.RemoveAll(effect => (effect.Path = Apply(effect.Path)) == null);
+            effects.MaterialSwaps.RemoveAll(effect => (effect.Path = Apply(effect.Path)) == null);
             effects.ComponentEnables.RemoveAll(effect => (effect.Path = Apply(effect.Path)) == null);
             return effects;
         }

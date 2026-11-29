@@ -15,35 +15,33 @@ one is named in the report.
 ## Left to Modular Avatar
 
 `Merge Armature`, `Bone Proxy`, `Mesh Settings` and the rest of the components that rearrange
-the hierarchy or the meshes do platform-independent work. They are reported as left alone rather
-than as unrecognised, and nothing is written for them. `Blendshape Sync` and `Parameters` are
-listed with them but their build passes are VRChat-only in Modular Avatar 1.18.7, so they do
-nothing on Basis.
+the hierarchy or the meshes do platform-independent work. They are reported as left alone, and
+nothing is written for them.
+
+## Left to Basis NDMF support
+
+`Menu Item`, `Object Toggle`, `Shape Changer`, `Material Setter`, `Material Swap` and
+`Mesh Cutter` stay on the avatar. Basis NDMF support (`dev.hai-vr.basis.ndmf`) builds them into
+Vixxy controls, menu entries and mesh regions. `Blendshape Sync` is applied there to Shape
+Changers. They are reported as `modularAvatar.menuItems` and `modularAvatar.reactive`.
 
 ## Rebuilt
 
-`Menu Item` targets VRChat's expression menu and `Merge Animator` targets its animator layer
-slots, neither of which exists on Basis, so clothing that installs a toggle this way does nothing
-there.
+`Merge Animator` targets VRChat's animator layer slots, which Basis does not have. A layer that a
+`Menu Item` parameter steers is traced and rebuilt as a Vixxy control, on the same terms as
+[menu toggles](menu-toggles.md) from the avatar's own menu.
 
-Read together, those two describe a toggle completely: the menu item names the parameter, the
-merged animator holds the layer that implements it. Those are traced and rebuilt as Vixxy
-controls, on the same terms as [menu toggles](menu-toggles.md) from the avatar's own menu.
-
-`Object Toggle` needs no animator. Its objects switch while its own object is active, and the
-menu item on that object drives it. Objects it does not name keep their authored state. An
-inverted toggle acts while the item is off. An item with no parameter gets the one Modular Avatar
-assigns from the object's name; default, saved and synced carry onto the control.
+The control uses the parameter name as its address and has no Vixxy menu item: the `Menu Item`
+drives it. Values, default, saved and synced are assigned as Modular Avatar assigns them, from the
+items of one prefab.
 
 Paths inside a merged animator's clips are relative to the object the animator was merged at, and
-are rebased before anything is resolved. An `Object Toggle` entry is resolved by its object
-reference first, then by its path, which Modular Avatar records from the avatar root.
+are rebased before anything is resolved.
 
 ## Reported, not rebuilt
 
-- `Shape Changer`, `Material Setter` and `Material Swap` react to a menu item or bake a constant
-  at build. Modular Avatar applies the constants itself on Basis when installed with the Basis
-  NDMF platform; the menu-driven ones are listed as `modularAvatar.menus`.
+- `Menu Installer`, `Menu Group`, `Menu Install Target` and `Merge Blend Tree`:
+  `modularAvatar.menus`.
 - Components that act on VRChat's own systems, its colliders, its head chop, its MMD layers.
   There is nothing for them to act on under Basis, and they are reported as
   `modularAvatar.vrchatOnly`.
@@ -52,4 +50,4 @@ reference first, then by its path, which Modular Avatar records from the avatar 
 
 - Gimmick controllers whose layers are steered by several parameters at once, which are reported
   rather than guessed at.
-- Menu structure. A rebuilt control keeps its label, not its place in a menu tree.
+- A parameter shared by Menu Items in several prefabs, whose values are assigned per prefab.

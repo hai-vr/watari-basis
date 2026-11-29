@@ -95,8 +95,7 @@ namespace yuna0x0.Basis.Convert.Tests
 
             Assert.That(effects.MaterialProperties, Is.Empty);
             Assert.That(effects.OtherCurves, Is.EqualTo(1),
-                "Vixxy applies material properties through a MaterialPropertyBlock, which only "
-                + "renderers have.");
+                "Vixxy sets material properties on renderers only.");
         }
 
         [Test]

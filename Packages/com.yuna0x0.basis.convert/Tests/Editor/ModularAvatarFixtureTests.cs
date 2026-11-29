@@ -34,41 +34,19 @@ namespace yuna0x0.Basis.Convert.Tests
         }
 
         [Test]
-        public void AnObjectToggleBecomesAControlWithNoAnimatorInvolved()
+        public void TheObjectToggleIsLeftForBasisNdmf()
         {
             AvatarConversionPlan plan = AvatarConversionPlanner.Plan(FixturePath);
 
-            Assert.That(plan.ModularAvatarToggles.Count, Is.EqualTo(1),
-                "A menu item and an object toggle on one object describe a toggle completely.");
-
-            ResolvedToggle toggle = plan.ModularAvatarToggles[0].Toggle;
-            Assert.That(toggle.MenuName, Is.EqualTo("Scarf Toggle"),
-                "Modular Avatar labels an item by its label, else its object's name, never "
-                + "Control.name.");
-            Assert.That(toggle.Parameter, Is.EqualTo("Scarf"));
-            Assert.That(toggle.WhenOn.Deactivated, Does.Contain("Scarf"),
-                "The component switches the scarf off while the menu item is on.");
-            Assert.That(toggle.WhenOff.IsEmpty, Is.True,
-                "Nothing is said about the other side, so it keeps the authored state.");
+            Assert.That(plan.ModularAvatarReactiveFound, Is.EqualTo(1));
+            Assert.That(plan.ModularAvatarMenuItemsFound, Is.EqualTo(1));
+            Assert.That(plan.ModularAvatarToggles, Is.Empty,
+                "Basis NDMF support builds the Object Toggle and its Menu Item.");
+            Assert.That(plan.VixxyControls, Is.Empty);
         }
 
         [Test]
-        public void TheControlSwitchesTheRightWayRound()
-        {
-            AvatarConversionPlan plan = AvatarConversionPlanner.Plan(FixturePath);
-
-            PlannedVixxyControl control =
-                plan.VixxyControls.Find(c => c.Plan.Parameter == "Scarf");
-            Assert.That(control, Is.Not.Null, "The toggle rebuilds as a Vixxy control.");
-
-            VixxyActivationPlan activation = control.Plan.Activations[0];
-            Assert.That(activation.Path, Is.EqualTo("Scarf"));
-            Assert.That(activation.Choices[0], Is.True, "Off leaves the scarf as authored.");
-            Assert.That(activation.Choices[1], Is.False, "On hides it, as the component says.");
-        }
-
-        [Test]
-        public void ConvertingWritesTheControl()
+        public void ConvertingWritesNoControl()
         {
             AvatarConversionPlan plan = AvatarConversionPlanner.Plan(FixturePath);
             GameObject instance = (GameObject)PrefabUtility.InstantiatePrefab(
@@ -77,13 +55,12 @@ namespace yuna0x0.Basis.Convert.Tests
             try
             {
                 ConversionResult result = AvatarConverter.Apply(plan, instance);
-                Assert.That(result.VixxyControlsWritten, Is.EqualTo(1));
+                Assert.That(result.VixxyControlsWritten, Is.Zero);
             }
             finally
             {
                 Object.DestroyImmediate(instance);
             }
         }
-    
-}
+    }
 }

@@ -25,7 +25,8 @@ namespace yuna0x0.Basis.Convert.Writers
     }
 
     /// <summary>
-    /// Creates an HVR Vixxy control and its menu item.
+    /// Creates an HVR Vixxy control and, unless a Modular Avatar Menu Item is its entry, a
+    /// Vixxy menu item.
     /// <para>
     /// Vixxy stores object switching as activations, each holding the object's Transform and one
     /// bool per choice. Its own comment explains the shape: "To toggle a GameObject, provide the
@@ -108,7 +109,10 @@ namespace yuna0x0.Basis.Convert.Writers
             serialized.ApplyModifiedPropertiesWithoutUndo();
             serialized.Dispose();
 
-            WriteMenuItem(control.Host, component, plan, undoName);
+            if (!plan.MenuItemFromModularAvatar)
+            {
+                WriteMenuItem(control.Host, component, plan, undoName);
+            }
 
             EditorUtility.SetDirty(component);
             return component;
@@ -150,7 +154,7 @@ namespace yuna0x0.Basis.Convert.Writers
 
                 SerializedProperty properties = subject.FindPropertyRelative("properties");
                 properties.arraySize = planned[i].BlendShapes.Count
-                    + planned[i].MaterialProperties.Count;
+                    + planned[i].MaterialProperties.Count + planned[i].MaterialSwaps.Count;
 
                 int slot = 0;
 
@@ -180,10 +184,38 @@ namespace yuna0x0.Basis.Convert.Writers
                         planned[i].RendererTypeName, property);
                 }
 
+                foreach (VixxyMaterialSwapPlan swap in planned[i].MaterialSwaps)
+                {
+                    WriteMaterialSwap(properties.GetArrayElementAtIndex(slot++),
+                        planned[i].RendererTypeName, swap);
+                }
+
                 written++;
             }
 
             subjects.arraySize = written;
+        }
+
+        /// <summary>
+        /// One material slot. Vixxy swaps materials through a property named like Unity's own
+        /// serialized path of the slot.
+        /// </summary>
+        private static void WriteMaterialSwap(
+            SerializedProperty entry, string rendererTypeName, VixxyMaterialSwapPlan swap)
+        {
+            entry.managedReferenceValue = new HVRVixxyPropertyMaterial
+            {
+                fullClassName = rendererTypeName,
+                variant = HVRVixxyPropertyVariant.Standard,
+                propertyName = $"m_Materials.Array.data[{swap.Slot}]",
+            };
+
+            SerializedProperty choices = entry.FindPropertyRelative("choices");
+            choices.arraySize = swap.Choices.Length;
+            for (int c = 0; c < swap.Choices.Length; c++)
+            {
+                choices.GetArrayElementAtIndex(c).objectReferenceValue = swap.Choices[c];
+            }
         }
 
         /// <summary>

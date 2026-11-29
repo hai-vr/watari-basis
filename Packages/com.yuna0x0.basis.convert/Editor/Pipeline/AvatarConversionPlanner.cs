@@ -646,8 +646,19 @@ namespace yuna0x0.Basis.Convert.Pipeline
                     continue;
                 }
 
-                if (KnownScriptIdentities.IsModularAvatarMenuOrAnimator(kind)
-                    || KnownScriptIdentities.IsModularAvatarReactive(kind))
+                if (kind == SourceComponentKind.MaMenuItem)
+                {
+                    plan.ModularAvatarMenuItemsFound++;
+                    continue;
+                }
+
+                if (KnownScriptIdentities.IsModularAvatarReactive(kind))
+                {
+                    plan.ModularAvatarReactiveFound++;
+                    continue;
+                }
+
+                if (KnownScriptIdentities.IsModularAvatarMenuOrAnimator(kind))
                 {
                     plan.ModularAvatarMenuFound++;
                     continue;
@@ -849,13 +860,25 @@ namespace yuna0x0.Basis.Convert.Pipeline
             if (plan.ModularAvatarHierarchyFound > 0)
             {
                 plan.Diagnostics.Add(DiagnosticSeverity.Mapped, "modularAvatar.hierarchy",
-                    $"{plan.ModularAvatarHierarchyFound} Modular Avatar components rearrange the hierarchy or meshes. Modular Avatar applies them on the Basis build; Blendshape Sync and Parameters are VRChat-only and do nothing.");
+                    $"{plan.ModularAvatarHierarchyFound} Modular Avatar components rearrange the hierarchy or meshes. Modular Avatar applies them on the Basis build; Blendshape Sync and Parameters do nothing by themselves there.");
+            }
+
+            if (plan.ModularAvatarMenuItemsFound > 0)
+            {
+                plan.Diagnostics.Add(DiagnosticSeverity.Mapped, "modularAvatar.menuItems",
+                    $"{plan.ModularAvatarMenuItemsFound} Modular Avatar Menu Items are kept. Basis NDMF support (dev.hai-vr.basis.ndmf) builds them into the Basis menu.");
+            }
+
+            if (plan.ModularAvatarReactiveFound > 0)
+            {
+                plan.Diagnostics.Add(DiagnosticSeverity.Mapped, "modularAvatar.reactive",
+                    $"{plan.ModularAvatarReactiveFound} Modular Avatar reactive components are kept and not converted. Basis NDMF support (dev.hai-vr.basis.ndmf) builds them.");
             }
 
             if (plan.ModularAvatarMenuFound > 0)
             {
                 plan.Diagnostics.Add(DiagnosticSeverity.Dropped, "modularAvatar.menus",
-                    $"{plan.ModularAvatarMenuFound} Modular Avatar components build menus or merge animators, which Basis lacks. A menu item with a merged animator or object toggle becomes a Vixxy control; the rest are left.");
+                    $"{plan.ModularAvatarMenuFound} Modular Avatar components install menus or merge animators, which Basis lacks. A merged animator layer that a Menu Item steers is rebuilt as a Vixxy control; the rest are left.");
             }
 
             if (plan.ModularAvatarVrchatOnlyFound > 0)
@@ -2452,6 +2475,11 @@ namespace yuna0x0.Basis.Convert.Pipeline
                     {
                         Note($"{property.PropertyName} on {subject.Path}", control.MenuName);
                     }
+
+                    foreach (VixxyMaterialSwapPlan swap in subject.MaterialSwaps)
+                    {
+                        Note($"material slot {swap.Slot} on {subject.Path}", control.MenuName);
+                    }
                 }
             }
 
@@ -2615,9 +2643,9 @@ namespace yuna0x0.Basis.Convert.Pipeline
             if (plan.ModularAvatarToggles.Count > 0)
             {
                 plan.ToggleDiagnostics.Add(DiagnosticSeverity.Mapped, "modularAvatar.togglesRebuilt",
-                    $"{rebuilt} of {plan.ModularAvatarToggles.Count} Modular Avatar menu toggles "
-                    + "were rebuilt as Vixxy controls. They would otherwise do nothing on Basis, "
-                    + "which has no expression menu for Modular Avatar to install them into.");
+                    $"{rebuilt} of {plan.ModularAvatarToggles.Count} merged animator layers "
+                    + "steered by Modular Avatar Menu Items were rebuilt as Vixxy controls, which "
+                    + "those items drive. Basis has no animator layers to merge them into.");
             }
         }
 
@@ -2790,8 +2818,9 @@ namespace yuna0x0.Basis.Convert.Pipeline
             if (plan.VixxyControls.Count > 0)
             {
                 plan.ToggleDiagnostics.Add(DiagnosticSeverity.Mapped, "vixxy.rebuilt",
-                    $"{plan.VixxyControls.Count} menu toggles were rebuilt as Vixxy controls, "
-                    + "each with a menu item. The rest are listed above with why they were not.");
+                    $"{plan.VixxyControls.Count} menu toggles were rebuilt as Vixxy controls. "
+                    + "Each has a Vixxy menu item unless a Modular Avatar Menu Item already is "
+                    + "its entry. The rest are listed above with why they were not.");
 
                 int addressed = 0;
                 foreach (PlannedVixxyControl control in plan.VixxyControls)
@@ -2974,6 +3003,12 @@ namespace yuna0x0.Basis.Convert.Pipeline
                     FillBlendShapeDefaults(skinned, subject);
                 }
 
+                if (subject.MaterialSwaps.Count > 0)
+                {
+                    subject.RendererTypeName = renderer.GetType().FullName;
+                    FillMaterialSwapDefaults(plan, control, renderer, subject);
+                }
+
                 if (subject.MaterialProperties.Count > 0)
                 {
                     // Vixxy resolves the component by class name, so it has to be the type that
@@ -2985,7 +3020,48 @@ namespace yuna0x0.Basis.Convert.Pipeline
                 planned.SourceRenderers.Add(renderer);
             }
 
+            if (control.Activations.Count == 0 && control.Subjects.Count > 0
+                && control.Subjects.TrueForAll(subject => subject.IsEmpty))
+            {
+                plan.ToggleDiagnostics.Add(DiagnosticSeverity.Dropped, "vixxy.nothingToSwitch",
+                    $"'{control.MenuName}' changed nothing that exists on this avatar, so no "
+                    + "control was written.");
+                return false;
+            }
+
             return true;
+        }
+
+        /// <summary>
+        /// Fills in the material for whichever choice did not set a slot, from the renderer as
+        /// authored. A slot the renderer does not have is left out.
+        /// </summary>
+        private static void FillMaterialSwapDefaults(
+            AvatarConversionPlan plan, VixxyControlPlan control, Renderer renderer,
+            VixxySubjectPlan subject)
+        {
+            Material[] authored = renderer.sharedMaterials;
+
+            for (int i = subject.MaterialSwaps.Count - 1; i >= 0; i--)
+            {
+                VixxyMaterialSwapPlan swap = subject.MaterialSwaps[i];
+                if (swap.Slot >= authored.Length)
+                {
+                    plan.ToggleDiagnostics.Add(DiagnosticSeverity.Warning, "vixxy.materialSlotMissing",
+                        $"'{control.MenuName}' swaps material slot {swap.Slot} on {subject.Path}, "
+                        + $"which has {authored.Length}. That swap was left out.");
+                    subject.MaterialSwaps.RemoveAt(i);
+                    continue;
+                }
+
+                for (int choice = 0; choice < swap.Choices.Length; choice++)
+                {
+                    if (!swap.Set[choice])
+                    {
+                        swap.Choices[choice] = authored[swap.Slot];
+                    }
+                }
+            }
         }
 
         private static void FillBlendShapeDefaults(
@@ -3036,14 +3112,13 @@ namespace yuna0x0.Basis.Convert.Pipeline
                 }
             }
 
-            // Vixxy sets material properties through a MaterialPropertyBlock, which the renderer
-            // applies to all of its materials at once.
+            // Vixxy sets a property on every material of the renderer that has it.
             if (renderer.sharedMaterials.Length > 1)
             {
-                plan.ToggleDiagnostics.Add(DiagnosticSeverity.Approximated, "vixxy.materialBlock",
+                plan.ToggleDiagnostics.Add(DiagnosticSeverity.Approximated, "vixxy.allMaterials",
                     $"'{control.MenuName}' sets material properties on {subject.Path}, which has "
-                    + $"{renderer.sharedMaterials.Length} materials. Vixxy applies them through a "
-                    + "MaterialPropertyBlock, so every material on that renderer is affected.");
+                    + $"{renderer.sharedMaterials.Length} materials. Vixxy sets them on every "
+                    + "material of that renderer that has the property.");
             }
         }
 

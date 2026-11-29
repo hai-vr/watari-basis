@@ -8,7 +8,7 @@ namespace yuna0x0.Basis.Convert.Mapping
     /// <summary>
     /// Turns a resolved menu toggle into a Vixxy control, where it can be turned into one at all.
     /// <para>
-    /// Object switching, blendshapes and material properties are rebuilt. A toggle that does
+    /// Object switching, blendshapes, material properties and material swaps are rebuilt. A toggle that does
     /// anything else is left alone rather than half converted: emitting part of it and silently
     /// dropping the rest would produce a control that looks right and does some of the job,
     /// which is worse than not making it.
@@ -26,6 +26,7 @@ namespace yuna0x0.Basis.Convert.Mapping
                 DefaultValue = toggle.DefaultValue,
                 Saved = toggle.Saved,
                 NetworkSynced = toggle.NetworkSynced,
+                MenuItemFromModularAvatar = toggle.MenuItemFromModularAvatar,
             };
 
             foreach (ResolvedChoice choice in toggle.Choices)
@@ -48,7 +49,8 @@ namespace yuna0x0.Basis.Convert.Mapping
 
             // Basis's menu treats a two-choice control as a toggle only when its values are 0
             // and 1. An Int parameter toggled to another value is the same control.
-            if (!toggle.IsSlider && plan.ChoiceValues.Count == 2
+            // A Modular Avatar menu entry sets its own values, so those stay as they are.
+            if (!toggle.IsSlider && !toggle.MenuItemFromModularAvatar && plan.ChoiceValues.Count == 2
                 && (plan.ChoiceValues[0] != 0 || plan.ChoiceValues[1] != 1))
             {
                 int onValue = plan.ChoiceValues[1];
@@ -96,6 +98,7 @@ namespace yuna0x0.Basis.Convert.Mapping
             MapComponentSwitches(toggle, plan);
             MapBlendShapes(toggle, plan);
             MapMaterialProperties(toggle, plan);
+            MapMaterialSwaps(toggle, plan);
 
             if (toggle.GuardedBy.Count > 0)
             {
@@ -263,8 +266,46 @@ namespace yuna0x0.Basis.Convert.Mapping
         }
 
         /// <summary>
-        /// Material properties become subjects too, holding one property each. Vixxy applies
-        /// them through a MaterialPropertyBlock, so the property name is the shader's own.
+        /// Material swaps become subjects holding a material per slot. As with blendshapes, a
+        /// slot set on only one side leaves the other at the avatar's authored material.
+        /// </summary>
+        private static void MapMaterialSwaps(ResolvedToggle toggle, VixxyControlPlan plan)
+        {
+            int count = toggle.Choices.Count;
+            Dictionary<(string, int), VixxyMaterialSwapPlan> bySlot =
+                new Dictionary<(string, int), VixxyMaterialSwapPlan>();
+
+            for (int choice = 0; choice < count; choice++)
+            {
+                foreach (Sources.MaterialSwapEffect effect in
+                         toggle.Choices[choice].Effects.MaterialSwaps)
+                {
+                    if (!bySlot.TryGetValue((effect.Path, effect.Slot),
+                            out VixxyMaterialSwapPlan swap))
+                    {
+                        VixxySubjectPlan subject = SubjectFor(plan, effect.Path);
+                        subject.RendererTypeName = effect.RendererTypeName;
+
+                        swap = new VixxyMaterialSwapPlan
+                        {
+                            Slot = effect.Slot,
+                            Choices = new Material[count],
+                            Set = new bool[count],
+                        };
+
+                        subject.MaterialSwaps.Add(swap);
+                        bySlot[(effect.Path, effect.Slot)] = swap;
+                    }
+
+                    swap.Choices[choice] = effect.Material;
+                    swap.Set[choice] = true;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Material properties become subjects too, holding one property each. Vixxy sets them
+        /// on the renderer's materials by their shader property name.
         /// <para>
         /// A clip sets one channel of a colour at a time, `material._Color.r` and its siblings,
         /// so the channels are gathered back into one property here. Which channels each side of

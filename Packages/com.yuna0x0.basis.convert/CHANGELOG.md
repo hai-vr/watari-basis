@@ -6,6 +6,17 @@ Notable changes to this package. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Material swaps from animator clips and VRCFury Material Swap actions become Vixxy material swaps.
+
+### Changed
+
+- Needs HVR Basis Comms 1.0.0, BasisLayeredControl and, for Modular Avatar, Basis NDMF support.
+- Modular Avatar Menu Items and reactive components are kept for Basis NDMF support.
+- Merged animator controls are driven by their Menu Item and get no Vixxy menu item.
+- `vixxy.materialBlock` is now `vixxy.allMaterials`.
+
 ## [0.13.2] - 2026-11-06
 
 ### Fixed

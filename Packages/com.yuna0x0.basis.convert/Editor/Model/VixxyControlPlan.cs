@@ -138,7 +138,22 @@ namespace yuna0x0.Basis.Convert.Model
         public int Channels => Kind == VixxyMaterialPropertyKind.Float ? 1 : 4;
     }
 
-    /// <summary>What a control sets on one renderer: blendshapes, material properties, or both.</summary>
+    /// <summary>One material slot a control swaps, and its material in each choice.</summary>
+    public sealed class VixxyMaterialSwapPlan
+    {
+        public int Slot;
+
+        /// <summary>Material per choice, in the control's choice order.</summary>
+        public Material[] Choices = new Material[2];
+
+        /// <summary>
+        /// Whether each choice set this slot. One that did not keeps the material the renderer
+        /// was authored with, read from the renderer.
+        /// </summary>
+        public bool[] Set = {false, false};
+    }
+
+    /// <summary>What a control sets on one renderer: blendshapes, material properties and material slots.</summary>
     public sealed class VixxySubjectPlan
     {
         /// <summary>Transform path of the renderer, relative to the avatar root.</summary>
@@ -155,7 +170,10 @@ namespace yuna0x0.Basis.Convert.Model
         public List<VixxyMaterialPropertyPlan> MaterialProperties =
             new List<VixxyMaterialPropertyPlan>();
 
-        public bool IsEmpty => BlendShapes.Count == 0 && MaterialProperties.Count == 0;
+        public List<VixxyMaterialSwapPlan> MaterialSwaps = new List<VixxyMaterialSwapPlan>();
+
+        public bool IsEmpty =>
+            BlendShapes.Count == 0 && MaterialProperties.Count == 0 && MaterialSwaps.Count == 0;
     }
 
     /// <summary>
@@ -200,6 +218,13 @@ namespace yuna0x0.Basis.Convert.Model
 
         /// <summary>Whether the value is sent to other players. Vixxy's default is networked.</summary>
         public bool NetworkSynced = true;
+
+        /// <summary>
+        /// True when a Modular Avatar Menu Item on the avatar is this control's menu entry.
+        /// Basis NDMF support builds that entry, so no Vixxy menu item is written, and the
+        /// choice values stay the ones the entry sets.
+        /// </summary>
+        public bool MenuItemFromModularAvatar;
 
         public List<VixxyActivationPlan> Activations = new List<VixxyActivationPlan>();
         public List<VixxySubjectPlan> Subjects = new List<VixxySubjectPlan>();

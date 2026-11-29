@@ -30,6 +30,8 @@ transition happened to come first.
 - **Objects switched on and off.**
 - **Blendshapes**, as a weight per choice.
 - **Material properties**, including colours animated one channel at a time.
+- **Material swaps**, a material per slot per choice. A slot that changes within one clip is not
+  rebuilt.
 
 Where a clip sets something on one side only, the other side keeps the avatar's authored value,
 read from the object rather than assumed to be the opposite.

@@ -38,6 +38,21 @@ namespace yuna0x0.Basis.Convert.Sources
         public float Value;
     }
 
+    /// <summary>One material slot a clip swaps, on one renderer.</summary>
+    public sealed class MaterialSwapEffect
+    {
+        /// <summary>Transform path of the renderer, relative to the avatar root.</summary>
+        public string Path = string.Empty;
+
+        /// <summary>Full name of the renderer type the binding names.</summary>
+        public string RendererTypeName = string.Empty;
+
+        /// <summary>Index of the material slot.</summary>
+        public int Slot;
+
+        public Material Material;
+    }
+
     /// <summary>What a clip does, reduced to the states Vixxy can hold.</summary>
     /// <summary>A component the clip enables or disables, by driving its m_Enabled.</summary>
     public sealed class ComponentEnableEffect
@@ -62,6 +77,8 @@ namespace yuna0x0.Basis.Convert.Sources
         public List<MaterialPropertyEffect> MaterialProperties =
             new List<MaterialPropertyEffect>();
 
+        public List<MaterialSwapEffect> MaterialSwaps = new List<MaterialSwapEffect>();
+
         /// <summary>
         /// Components the clip switches on or off. A clothes toggle commonly disables the
         /// PhysBones of what it hides, and some toggle a renderer rather than its object.
@@ -69,8 +86,8 @@ namespace yuna0x0.Basis.Convert.Sources
         public List<ComponentEnableEffect> ComponentEnables = new List<ComponentEnableEffect>();
 
         /// <summary>
-        /// Curves driving something other than object activity, a blendshape or a material
-        /// property: transforms, component fields, anything else. Counted so a conversion can
+        /// Curves driving something other than object activity, a blendshape, a material
+        /// property or a material slot: transforms, component fields, anything else. Counted so a conversion can
         /// say the clip did more than came across.
         /// </summary>
         public int OtherCurves;
@@ -93,7 +110,8 @@ namespace yuna0x0.Basis.Convert.Sources
 
         public bool IsEmpty =>
             Activated.Count == 0 && Deactivated.Count == 0 && BlendShapes.Count == 0
-            && MaterialProperties.Count == 0 && ComponentEnables.Count == 0;
+            && MaterialProperties.Count == 0 && MaterialSwaps.Count == 0
+            && ComponentEnables.Count == 0;
     }
 
     /// <summary>
@@ -109,6 +127,7 @@ namespace yuna0x0.Basis.Convert.Sources
     {
         private const string BlendShapePrefix = "blendShape.";
         private const string MaterialPrefix = "material.";
+        private const string MaterialSlotPrefix = "m_Materials.Array.data[";
 
         public static ClipEffects Read(AnimationClip clip)
         {
@@ -118,9 +137,19 @@ namespace yuna0x0.Basis.Convert.Sources
                 return effects;
             }
 
-            // Material swaps and other object references are curves too, of a kind a Vixxy
-            // control cannot hold. GetCurveBindings does not list them.
-            effects.OtherCurves += AnimationUtility.GetObjectReferenceCurveBindings(clip).Length;
+            // Material swaps and other object references are curves too, which GetCurveBindings
+            // does not list. A swap that holds one material carries across; the rest do not.
+            foreach (EditorCurveBinding binding in
+                     AnimationUtility.GetObjectReferenceCurveBindings(clip))
+            {
+                if (TryReadMaterialSwap(clip, binding, out MaterialSwapEffect swap))
+                {
+                    effects.MaterialSwaps.Add(swap);
+                    continue;
+                }
+
+                effects.OtherCurves++;
+            }
 
             foreach (EditorCurveBinding binding in AnimationUtility.GetCurveBindings(clip))
             {
@@ -195,6 +224,50 @@ namespace yuna0x0.Basis.Convert.Sources
         }
 
         /// <summary>
+        /// A renderer's material slot held at one material for the whole clip. A slot that
+        /// changes over time is animation, and an empty key is not read: it is what a reference
+        /// to a missing material looks like, and writing it would blank the slot.
+        /// </summary>
+        private static bool TryReadMaterialSwap(
+            AnimationClip clip, EditorCurveBinding binding, out MaterialSwapEffect effect)
+        {
+            effect = null;
+            string name = binding.propertyName;
+            if (binding.type == null || !typeof(Renderer).IsAssignableFrom(binding.type)
+                || !name.StartsWith(MaterialSlotPrefix) || !name.EndsWith("]")
+                || !int.TryParse(name.Substring(MaterialSlotPrefix.Length,
+                    name.Length - MaterialSlotPrefix.Length - 1), out int slot)
+                || slot < 0)
+            {
+                return false;
+            }
+
+            ObjectReferenceKeyframe[] keys = AnimationUtility.GetObjectReferenceCurve(clip, binding);
+            if (keys == null || keys.Length == 0 || !(keys[0].value is Material material)
+                || material == null)
+            {
+                return false;
+            }
+
+            foreach (ObjectReferenceKeyframe key in keys)
+            {
+                if (key.value != material)
+                {
+                    return false;
+                }
+            }
+
+            effect = new MaterialSwapEffect
+            {
+                Path = binding.path,
+                RendererTypeName = binding.type.FullName,
+                Slot = slot,
+                Material = material,
+            };
+            return true;
+        }
+
+        /// <summary>
         /// A binding turning a transform, the one thing authored motion replays.
         /// <para>
         /// Both spellings appear: a clip authored with quaternion keys writes `m_LocalRotation`,
@@ -213,7 +286,7 @@ namespace yuna0x0.Basis.Convert.Sources
         /// A binding of the form `material._Name`, or `material._Name.r` for one channel of a
         /// colour or vector.
         /// <para>
-        /// Vixxy applies these through a MaterialPropertyBlock, which only renderers have, so a
+        /// Vixxy sets these on a renderer's materials, so a
         /// binding naming anything else is not one of these however it is spelled.
         /// </para>
         /// </summary>

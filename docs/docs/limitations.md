@@ -43,10 +43,10 @@ Everything here is also reported by the tool. This is the same information in on
 - **Idle Expressions add to smile, joy, surprise and sad shapes**, which a converted VRM
   expression selector may also set. The setting is on by default.
 - **Global PhysBone colliders stay local.** Basis makes hands, arms and feet global on its own.
-- **Material properties are applied through a property block**, which covers every material on a
-  renderer. A renderer with more than one material is reported.
-- **Modular Avatar toggles** are rebuilt only when a single parameter of the avatar's own steers
-  their layer.
+- **Material properties apply to every material** of a renderer that has the property. A renderer
+  with more than one material is reported.
+- **Modular Avatar merged animators** are rebuilt only for a layer that a single Menu Item
+  parameter steers.
 - **A toggle that waited on a VRChat parameter no longer waits.** `IsLocal`, `InStation`,
   `Seated` and the rest have no Basis equivalent, so a control guarded by one switches whenever
   it is used. The report names the guard that was dropped.

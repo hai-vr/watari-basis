@@ -53,7 +53,7 @@ on the case; the usual one is given.
 | `vrcfury.toggle.dropped` | Dropped | A hold button, or a toggle with no menu item that an animator parameter drives. Not rebuilt. |
 | `vrcfury.toggle.animatorOnly` | Approximated | The toggle also had a transition, a separate local state, a security lock or drove another parameter. The control switches its states directly. |
 | `vrcfury.exclusiveTag` | Approximated | Toggles sharing an exclusive tag turned each other off. Vixxy controls are independent. |
-| `vrcfury.action.dropped` | Dropped | Toggle actions a Vixxy control cannot express, by class: material swaps, animation clips, scale, and the rest. |
+| `vrcfury.action.dropped` | Dropped | Toggle actions a Vixxy control cannot express, by class: animation clips, scale, and the rest. |
 | `vrcfury.action.unresolved` | Warning | An action names an object, blendshape or renderer that is not on the avatar. That part was left out. |
 | `vrcfury.fullController.assetMissing` | Warning | A Full Controller names a controller, menu or parameter asset that could not be read. |
 | `vrcfury.fullController.untraced` | Dropped | A Full Controller's menu controls traced to no toggle layer in its FX controller. |
@@ -264,7 +264,7 @@ on the case; the usual one is given.
 | `expressions.assetMissing` | Warning | A menu or parameter asset the descriptor names is not in the project. A build tool's output under `Packages/` is left out of a unitypackage export; copy that folder with its `.meta` files. |
 | `expressions.assetNotText` | Warning | The menu or parameters sit in a file stored in binary form. VRCFury saves a built copy's menus that way, and only its own project can save the file again. |
 | `expressions.assetUnread` | Warning | The file is text but holds no menu or parameters at the file id the descriptor names. |
-| `vixxy.rebuilt` | Mapped | The count of menu toggles rebuilt as Vixxy controls, each with a menu item. |
+| `vixxy.rebuilt` | Mapped | The count of menu toggles rebuilt as Vixxy controls. Those without a Modular Avatar Menu Item get a Vixxy menu item. |
 | `vixxy.address` | Mapped | Controls carry their parameter name as the Vixxy address, so an OSC float sent to `/avatar/parameters/<name>` drives them. |
 | `vixxy.sharedParameter` | Mapped | Parameters that drive more than one control, with the count for each. One value moves all of them. |
 | `vixxy.notSimple` | Dropped | The toggle animates over time or drives something a Vixxy control cannot hold. |
@@ -273,7 +273,8 @@ on the case; the usual one is given.
 | `vixxy.commsMissing` | Warning | No HVR Avatar Comms on the avatar. Vixxy controls initialise through it; add the HVR.Networking prefab. |
 | `vixxy.puppetEnds` | Approximated | A radial puppet blended through motions between its ends. A slider interpolates in a straight line. |
 | `vixxy.builtinGuard` | Approximated | The layer also waited on a VRChat parameter such as `IsLocal`. The control switches whenever it is used. |
-| `vixxy.materialBlock` | Approximated | The control sets material properties on a renderer with several materials. Vixxy sets them per renderer, so all are affected. |
+| `vixxy.allMaterials` | Approximated | The control sets material properties on a renderer with several materials. All that have the property are affected. |
+| `vixxy.materialSlotMissing` | Warning | The control swaps a material slot the renderer does not have. That swap was left out. |
 | `vixxy.targetMissing` | Warning | The control switches an object that is not in this avatar, or its prefab is not where it was scanned. That object was left out. |
 | `vixxy.componentSwitch` | Mapped | The toggle switches PhysBones or renderers on or off. The control drives their jiggle rigs and renderers. |
 | `vixxy.componentSwitch.dropped` | Dropped | The toggle switches a component that is not a converted PhysBone or a renderer. That switch was left out. |
@@ -283,8 +284,10 @@ on the case; the usual one is given.
 | `fx.controllerMissing` | Warning | The FX controller the descriptor names is not in the project, so nothing was traced. Same cause and fix as `expressions.assetMissing`. |
 | `vixxy.rendererMissing` | Warning | The control sets a renderer or blendshape that is not in this avatar. |
 | `modularAvatar.hierarchy` | Mapped | Modular Avatar components that rearrange the hierarchy or meshes. Left to Modular Avatar, which applies them at Basis build time when installed with the Basis NDMF platform. |
-| `modularAvatar.menus` | Dropped | Modular Avatar menu and animator components. See [Modular Avatar](what-converts/modular-avatar.md). |
-| `modularAvatar.togglesRebuilt` | Mapped | How many Modular Avatar menu toggles became Vixxy controls. |
+| `modularAvatar.menuItems` | Mapped | Menu Items kept for Basis NDMF support. |
+| `modularAvatar.reactive` | Mapped | Reactive components kept for Basis NDMF support. |
+| `modularAvatar.menus` | Dropped | Menu installer and animator components. See [Modular Avatar](what-converts/modular-avatar.md). |
+| `modularAvatar.togglesRebuilt` | Mapped | How many merged animator layers became Vixxy controls driven by Menu Items. |
 | `modularAvatar.vrchatOnly` | Dropped | Modular Avatar components that act on VRChat's own systems. |
 
 ### Authored motion

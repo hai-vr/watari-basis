@@ -50,7 +50,8 @@ All six read and plan without an unrecognised component.
 ## Modular Avatar
 
 Every component 1.18.7 ships is recognised. See [Modular Avatar](what-converts/modular-avatar.md)
-for which are rebuilt, which are left to Modular Avatar and which are reported.
+for which are rebuilt, which are left to Modular Avatar or Basis NDMF support and which are
+reported.
 
 ## VRCFury
 

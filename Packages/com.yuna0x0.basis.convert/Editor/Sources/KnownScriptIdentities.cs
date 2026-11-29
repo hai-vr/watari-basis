@@ -106,8 +106,8 @@ namespace yuna0x0.Basis.Convert.Sources
         MaMergeAnimator,
         MaMergeBlendTree,
 
-        // Reacts to a menu item or an object's state by changing something else. Object Toggle
-        // is rebuilt; the rest are reported.
+        // Reacts to a menu item or an object's state by changing something else. Basis NDMF
+        // support builds these, as it does Mesh Cutter above.
         MaObjectToggle,
         MaShapeChanger,
         MaMaterialSetter,
@@ -295,13 +295,15 @@ namespace yuna0x0.Basis.Convert.Sources
         }
 
         /// <summary>
-        /// True for the Modular Avatar components that do their job on Basis, which are the ones
-        /// that only rearrange the hierarchy. Nothing needs converting for these.
+        /// True for the Modular Avatar components that do their job on Basis through Modular
+        /// Avatar itself, which are the ones that only rearrange the hierarchy. Nothing needs
+        /// converting for these.
         /// </summary>
         public static bool IsHandledByModularAvatar(SourceComponentKind kind)
         {
             return kind >= SourceComponentKind.MaMergeArmature
-                && kind <= SourceComponentKind.MaConvertConstraints;
+                && kind <= SourceComponentKind.MaConvertConstraints
+                && !IsModularAvatarReactive(kind);
         }
 
         /// <summary>
@@ -316,13 +318,14 @@ namespace yuna0x0.Basis.Convert.Sources
         }
 
         /// <summary>
-        /// Modular Avatar components that react to a menu item or an object's state. Object
-        /// Toggle is rebuilt as a Vixxy control; the others are reported.
+        /// Modular Avatar components that react to a menu item or an object's state. Basis NDMF
+        /// support (dev.hai-vr.basis.ndmf) builds them, so they are left on the avatar.
         /// </summary>
         public static bool IsModularAvatarReactive(SourceComponentKind kind)
         {
-            return kind >= SourceComponentKind.MaObjectToggle
-                && kind <= SourceComponentKind.MaMaterialSwap;
+            return kind == SourceComponentKind.MaMeshCutter
+                || (kind >= SourceComponentKind.MaObjectToggle
+                    && kind <= SourceComponentKind.MaMaterialSwap);
         }
 
         /// <summary>

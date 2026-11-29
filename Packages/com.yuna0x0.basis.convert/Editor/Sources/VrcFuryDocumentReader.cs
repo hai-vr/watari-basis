@@ -69,6 +69,8 @@ namespace yuna0x0.Basis.Convert.Sources
         // Material swap
         public int MaterialIndex;
         public string MaterialGuid;
+        /// <summary>The material's file id within its asset, or zero when not recorded.</summary>
+        public long MaterialFileId;
 
         // Material property
         /// <summary>The object carrying the renderer, in the current layout.</summary>
@@ -379,7 +381,9 @@ namespace yuna0x0.Basis.Convert.Sources
                     action.Kind = VrcFuryActionKind.MaterialSwap;
                     action.RendererFileId = data.FileId("renderer");
                     action.MaterialIndex = data.Int("materialIndex");
-                    action.MaterialGuid = ReadReference(data.Child("mat")).Guid;
+                    VrcFuryAssetReference material = ReadReference(data.Child("mat"));
+                    action.MaterialGuid = material.Guid;
+                    action.MaterialFileId = material.FileId;
                     break;
 
                 case "MaterialPropertyAction":

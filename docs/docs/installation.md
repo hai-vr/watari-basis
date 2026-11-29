@@ -23,7 +23,9 @@ and layers 6 to 11 for its player, avatar and interaction handling, so this brea
 
 :::
 
-Four ways to install it.
+This variant needs BasisLayeredControl, HVR Basis Comms 1.0.0 and, for Modular Avatar, Basis NDMF
+support (`dev.hai-vr.basis.ndmf`). The four routes below install the original Watari, so add this
+variant from disk.
 
 ## VPM
 

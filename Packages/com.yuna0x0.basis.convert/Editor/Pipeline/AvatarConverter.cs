@@ -758,9 +758,43 @@ namespace yuna0x0.Basis.Convert.Pipeline
             AvatarConversionPlan plan, GameObject targetRoot, List<Component> found)
         {
             HashSet<string> titles = new HashSet<string>();
+
+            // A control driven by a Modular Avatar Menu Item has no Vixxy menu item to be
+            // recognised by, so it is recognised by its address.
+            HashSet<string> addresses = new HashSet<string>();
             foreach (PlannedVixxyControl planned in plan.SelectedVixxyControls())
             {
-                titles.Add(planned.Plan.MenuName);
+                if (planned.Plan.MenuItemFromModularAvatar)
+                {
+                    addresses.Add(planned.Plan.Parameter);
+                }
+                else
+                {
+                    titles.Add(planned.Plan.MenuName);
+                }
+            }
+
+            if (addresses.Count > 0)
+            {
+                HashSet<Object> withMenuItem = new HashSet<Object>();
+                foreach (HVRVixxyMenuItem item in targetRoot.GetComponents<HVRVixxyMenuItem>())
+                {
+                    SerializedObject serialized = new SerializedObject(item);
+                    withMenuItem.Add(serialized.FindProperty("control")?.objectReferenceValue);
+                    serialized.Dispose();
+                }
+
+                foreach (HVRVixxyControl control in targetRoot.GetComponents<HVRVixxyControl>())
+                {
+                    SerializedObject serialized = new SerializedObject(control);
+                    string address = serialized.FindProperty("address.path")?.stringValue;
+                    serialized.Dispose();
+
+                    if (!withMenuItem.Contains(control) && addresses.Contains(address))
+                    {
+                        found.Add(control);
+                    }
+                }
             }
 
             if (titles.Count > 0)
